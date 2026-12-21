@@ -1,0 +1,6 @@
+{
+  "name": "Portal Warga Blok E MPHS",
+  "description": "Website resmi kegiatan warga Perumahan Mutiara Puri Harmoni Sepatan Blok E untuk informasi warga, laporan, pengumuman, struktur kepengurusan, dan pengelolaan portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

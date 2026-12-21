@@ -1,0 +1,230 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'mphsbloke@gmail.com';
+    }
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Validation Blueprints
+    function isValidPortalSettings(data) {
+      return data.keys().hasAll([
+          'brandName', 'estateName', 'welcomeTitle',
+          'navBeranda', 'navLaporan', 'navPengumuman', 'navWarga', 'navPengaturan',
+          'ownerId', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'brandName', 'estateName', 'tagline', 'welcomeTitle', 'welcomeSubtitle',
+          'welcomeMessage', 'orgChartTitle', 'orgChartSubtitle', 'contactInfo', 'footerText',
+          'navBeranda', 'navLaporan', 'navPengumuman', 'navWarga', 'navPengaturan',
+          'ownerId', 'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60
+        && data.estateName is string && data.estateName.size() >= 1 && data.estateName.size() <= 120
+        && isOptionalString(data, 'tagline', 160)
+        && data.welcomeTitle is string && data.welcomeTitle.size() >= 1 && data.welcomeTitle.size() <= 120
+        && isOptionalString(data, 'welcomeSubtitle', 180)
+        && isOptionalString(data, 'welcomeMessage', 2000)
+        && isOptionalString(data, 'orgChartTitle', 120)
+        && isOptionalString(data, 'orgChartSubtitle', 200)
+        && isOptionalString(data, 'contactInfo', 300)
+        && isOptionalString(data, 'footerText', 200)
+        && data.navBeranda is string && data.navBeranda.size() >= 1 && data.navBeranda.size() <= 30
+        && data.navLaporan is string && data.navLaporan.size() >= 1 && data.navLaporan.size() <= 30
+        && data.navPengumuman is string && data.navPengumuman.size() >= 1 && data.navPengumuman.size() <= 30
+        && data.navWarga is string && data.navWarga.size() >= 1 && data.navWarga.size() <= 30
+        && data.navPengaturan is string && data.navPengaturan.size() >= 1 && data.navPengaturan.size() <= 30
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['title', 'category', 'reportDate', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'category', 'description', 'reportDate', 'fileName', 'fileType',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category in ['Keuangan', 'Kegiatan', 'Keamanan', 'Kebersihan', 'Infrastruktur', 'Lainnya']
+        && isOptionalString(data, 'description', 2000)
+        && data.reportDate is string && data.reportDate.size() >= 4 && data.reportDate.size() <= 40
+        && isOptionalString(data, 'fileName', 200)
+        && isOptionalString(data, 'fileType', 100)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'category', 'dateLabel', 'isPinned', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'category', 'content', 'dateLabel', 'isPinned', 'fileName', 'fileType',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category in ['Umum', 'Kerja Bakti', 'Rapat', 'Iuran', 'Penting', 'Acara']
+        && isOptionalString(data, 'content', 3000)
+        && data.dateLabel is string && data.dateLabel.size() >= 4 && data.dateLabel.size() <= 40
+        && data.isPinned is bool
+        && isOptionalString(data, 'fileName', 200)
+        && isOptionalString(data, 'fileType', 100)
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResident(data) {
+      return data.keys().hasAll(['orderNo', 'nama', 'blok', 'noRumah', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orderNo', 'nama', 'blok', 'noRumah', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.orderNo is number && data.orderNo >= 1 && data.orderNo <= 100000
+        && data.nama is string && data.nama.size() >= 1 && data.nama.size() <= 120
+        && data.blok is string && data.blok.size() >= 1 && data.blok.size() <= 20
+        && data.noRumah is string && data.noRumah.size() >= 1 && data.noRumah.size() <= 20
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrgMember(data) {
+      return data.keys().hasAll(['position', 'name', 'tier', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['position', 'name', 'blokNo', 'tier', 'sortOrder', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.position is string && data.position.size() >= 1 && data.position.size() <= 100
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isOptionalString(data, 'blokNo', 40)
+        && data.tier in ['penasehat', 'pimpinan', 'inti', 'seksi']
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /portalSettings/{settingId} {
+      allow get: if isValidId(settingId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidPortalSettings(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidPortalSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'estateName', 'tagline', 'welcomeTitle', 'welcomeSubtitle',
+          'welcomeMessage', 'orgChartTitle', 'orgChartSubtitle', 'contactInfo', 'footerText',
+          'navBeranda', 'navLaporan', 'navPengumuman', 'navWarga', 'navPengaturan', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'description', 'reportDate', 'fileName', 'fileType', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'content', 'dateLabel', 'isPinned', 'fileName', 'fileType', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /residents/{residentId} {
+      allow get: if isValidId(residentId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(residentId)
+        && isValidResident(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(residentId)
+        && isValidResident(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'orderNo', 'nama', 'blok', 'noRumah', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(residentId);
+    }
+
+    match /orgMembers/{memberId} {
+      allow get: if isValidId(memberId) && (isAdmin() || (isVerified() && existing().ownerId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(memberId)
+        && isValidOrgMember(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(memberId)
+        && isValidOrgMember(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'position', 'name', 'blokNo', 'tier', 'sortOrder', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+  }
+}
